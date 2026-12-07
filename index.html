@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador GD I | Energizar Livre</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f8;color:#122b46;font:16px system-ui,sans-serif}header{background:#102c48;color:white;padding:32px max(5vw,calc((100vw - 1120px)/2));border-bottom:5px solid #f38434}header strong{color:#a5ddff}h1{font-size:clamp(29px,5vw,44px);margin:.3em 0}header p{margin:0;color:#d5e6f4}main{max-width:1160px;margin:24px auto;padding:0 20px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.panel{background:white;padding:22px;border:1px solid #d6e3ed;border-radius:16px;margin-bottom:18px}h2{margin:0 0 14px;font-size:21px}fieldset{border:0;padding:0;margin:20px 0;min-width:0}legend{font-weight:750;margin-bottom:9px}.fields,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:.86rem;font-weight:650}input{width:100%;margin-top:5px;padding:10px;border:1px solid #a9bfd1;border-radius:7px;font:inherit;color:inherit;background:#f8fbff}input:focus,button:focus-visible,a:focus-visible{outline:3px solid #3285c0;outline-offset:2px}button{font:inherit;font-weight:650;border-radius:8px;border:1px solid #9ab3c8;background:white;color:#123d62;padding:9px 13px;cursor:pointer}.primary{background:#123d62;color:white;border-color:#123d62}.actions{display:flex;gap:8px;flex-wrap:wrap}.metrics div{border-radius:9px;background:#edf6fe;padding:12px}.metrics div:first-child{background:#e4f5ea;color:#155439}.metrics strong{display:block;font-size:1.32rem;margin-top:4px}.metrics span,small{font-size:.85rem}table{width:100%;border-collapse:collapse;font-size:.88rem;margin:14px 0}th,td{padding:9px 4px;border-bottom:1px solid #dce6ee;text-align:right}th:first-child{text-align:left}.notice{background:#fff5e6;border-left:4px solid #dc7b28;padding:10px 13px;border-radius:5px;font-size:.88rem}.help{font-size:.9rem;line-height:1.55;color:#405c75}a{color:#16538b}[hidden]{display:none!important}@media(max-width:800px){.layout{grid-template-columns:1fr}}@media(max-width:420px){.fields,.metrics{grid-template-columns:1fr}main{padding:0 10px}.panel{padding:14px}}@media print{body{background:white}header{padding:14px;color:#122b46;background:white}header p,header strong{color:inherit}form,.actions{display:none!important}.layout{display:block}.panel{break-inside:avoid}}
+.drop{display:block;background:#edf6fe;border:2px dashed #9ab3c8;border-radius:12px;padding:16px;margin-bottom:16px}.drop input{margin-top:10px}textarea{width:100%;min-height:180px;border:1px solid #a9bfd1;border-radius:8px;padding:10px;font:inherit}.actions a{padding:9px 13px;border:1px solid #9ab3c8;border-radius:8px}.print-proposal{display:none}#review{width:auto;margin-right:8px}@media print{body>header{border:0}main>.panel,.metrics,#status,#results>table,#results>details,#results>.help,#share>:not(.print-proposal){display:none!important}.print-proposal{display:block;white-space:pre-wrap}section.panel{border:0;padding:0}}</style>
+</head>
+<body>
+<header><strong>Energizar Livre</strong><h1>Simulador de Energia por Assinatura</h1><p>GD I para faturas de alto consumo</p></header>
+<main>
+<div class="layout">
+<form id="form" class="panel">
+<h2>Dados para simulação</h2>
+<label id="drop" class="drop">Importar fatura
+<input id="file" type="file" accept="application/pdf,image/*,.pdf">
+<small>Selecione ou arraste o PDF ou a imagem. Para colar uma imagem, use Ctrl+V. A leitura ocorre no navegador e precisa de internet para carregar os componentes.</small></label>
+<p id="importStatus" role="status" class="help"></p>
+<label>Nome do cliente (opcional)<input id="customer" type="text" maxlength="100"></label>
+<div class="actions"><button type="button" id="example">Carregar exemplo fictício</button><button type="button" id="original">Testar cenário com bandeira</button><button type="reset">Limpar</button></div>
+<p id="scenario" class="help"></p>
+<fieldset><legend>Fatura atual</legend><div class="fields">
+<label>Total da fatura (R$)<input id="bill" required type="number" min="0.01" step="0.01" inputmode="decimal"></label>
+<label>Consumo faturado (kWh)<input id="kwh" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Consumo TUSD (R$)<input id="tusd" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Consumo TE (R$)<input id="te" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+</div></fieldset>
+<fieldset><legend>Oferta e residual projetado</legend><div class="fields">
+<label>Desconto sobre a base compensada (%)<input id="discount" required type="number" min="0" max="100" step="0.01" inputmode="decimal"></label>
+<label>TUSD + TE que ainda serão cobradas (R$)<input id="energy" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Iluminação pública (CIP/COSIP) (R$)<input id="cip" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Bandeira sobre consumo faturável (R$)<input id="flag" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>GD II que permanece (R$)<input id="gd2" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Demanda do Grupo A (R$)<input id="demand" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Outros valores a pagar (R$)<input id="other" required type="number" min="0" step="0.01" inputmode="decimal"></label>
+</div><p class="help">Preencha TUSD + TE residual apenas com o valor previsto no faturamento da distribuidora. Lance cada cobrança uma única vez. Digite zero para itens inaplicáveis e confirme o residual antes de formalizar a proposta.</p></fieldset>
+<label id="reviewBox" hidden><input id="review" type="checkbox">Conferi os dados da fatura e as cobranças projetadas.</label>
+<button class="primary" type="submit">Calcular economia</button>
+</form>
+<section class="panel">
+<h2>Resultado estimado</h2>
+<p id="status" class="notice" role="status"></p>
+<div id="results" hidden>
+<div class="metrics">
+<div><span>Economia mensal</span><strong id="save"></strong></div>
+<div><span>Redução sobre a fatura total</span><strong id="percent"></strong></div>
+<div><span>Projeção em 12 meses</span><strong id="year"></strong></div>
+<div><span>Projeção em 5 anos</span><strong id="five"></strong></div>
+</div>
+<table><tbody id="rows"></tbody></table>
+<details><summary>Ver composição da fatura residual</summary><table><tbody id="residualRows"></tbody></table></details>
+<p class="help">Projeções repetem o mês simulado, com os mesmos créditos, valores e tarifas.</p>
+<div id="share" hidden>
+<h2>Mensagem para o cliente</h2>
+<textarea id="proposal" aria-label="Mensagem para o cliente" readonly></textarea>
+<div class="actions"><button type="button" id="copy">Copiar mensagem</button><a id="whatsapp" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a><button type="button" id="print">Salvar proposta em PDF</button></div>
+<p id="copyStatus" role="status"></p>
+<p id="printProposal" class="print-proposal"></p>
+</div>
+</div>
+</section>
+</div>
+<section class="panel help">
+<h2>Como tratar créditos já aplicados</h2>
+<p>Se a fatura já tiver créditos de GD II, a oferta complementar de GD I pode ser simulada sobre o saldo faturado. Mantenha encargos de GD II no residual quando os créditos atuais continuarem. Para substituir a compensação existente, refaça a base com o consumo antes dos créditos, simule a nova alocação e inclua no comparativo eventual cobrança atual do fornecedor de créditos se quiser medir a economia total do cliente.</p>
+<p>A bandeira tarifária incide sobre a energia ativa faturável, conforme o art. 19 da Lei 14.300. Confirme o valor do ciclo antes de usar a projeção comercial. O mínimo do Grupo B e a demanda do Grupo A podem permanecer conforme o enquadramento e as regras da ANEEL.</p>
+<p><a href="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14300.htm">Lei 14.300</a> · <a href="https://www2.aneel.gov.br/cedoc/ren20231059.pdf">REN ANEEL 1.059/2023</a> · <a href="https://www.sinj.df.gov.br/sinj/Norma/52500/Lei_Complementar_673_27_12_2002.html">CIP no Distrito Federal</a></p>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const form = el('form')
+const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
+const percent = new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:2})
+const fields = ['bill','kwh','tusd','te','discount','energy','cip','flag','gd2','demand','other']
+const cents = id => Math.round(el(id).valueAsNumber * 100)
+const currency = value => money.format(value / 100)
+let mode
+
+function simulate(values) {
+  const consumption = values.tusd + values.te
+  const base = consumption - values.energy
+  const subscription = Math.round(base * (10000 - values.discount) / 10000)
+  const residual = values.energy + values.cip + values.flag + values.gd2 + values.demand + values.other
+  const total = subscription + residual
+  return {consumption, base, subscription, residual, total, saving:values.bill - total}
+}
+
+function calculate() {
+  el('results').hidden = true
+  if (importing) {
+    el('status').textContent = 'Aguarde a leitura da fatura.'
+    return
+  }
+  if (!form.checkValidity()) {
+    el('status').textContent = 'Preencha os campos obrigatórios com valores válidos.'
+    return
+  }
+  const values = Object.fromEntries(fields.map(id => [id, cents(id)]))
+  const result = simulate(values)
+  if (result.consumption > values.bill || result.base < 0) {
+    el('status').textContent = 'Confira os valores. O consumo atual deve caber no total da fatura e o consumo residual deve caber no consumo atual.'
+    return
+  }
+  el('save').textContent = currency(result.saving)
+  el('percent').textContent = percent.format(result.saving / values.bill)
+  el('year').textContent = currency(result.saving * 12)
+  el('five').textContent = currency(result.saving * 60)
+  const rows = [['Fatura atual',values.bill],['Consumo atual (TUSD + TE)',result.consumption],
+    ['Base estimada para desconto de ' + percent.format(values.discount / 10000),result.base],['Boleto da Energizar Livre',result.subscription],
+    ['Fatura residual da distribuidora',result.residual],['Total projetado a pagar',result.total]]
+  renderRows('rows', rows)
+  renderRows('residualRows', [
+    ['TUSD + TE residual',values.energy],['Iluminação pública',values.cip],
+    ['Bandeira',values.flag],['GD II',values.gd2],['Demanda',values.demand],['Outros',values.other]
+  ])
+  el('status').textContent = mode === 'original'
+    ? 'Exemplo fictício com bandeira mantida no residual.'
+    : 'Estimativa comercial. Confira a base de créditos e as cobranças que a distribuidora efetivamente manterá no ciclo.'
+  updateShare(values, result)
+  el('results').hidden = false
+}
+
+function renderRows(target, rows) {
+  el(target).replaceChildren(...rows.map(([label,value]) => {
+    const row = document.createElement('tr')
+    const title = document.createElement('th')
+    title.scope = 'row'
+    title.textContent = label
+    row.append(title, Object.assign(document.createElement('td'), {textContent:currency(value)}))
+    return row
+  }))
+}
+
+function loadExample(original) {
+  if (importing) return
+  clearImport()
+  el('customer').value = ''
+  mode = original ? 'original' : 'brasilia'
+  const sample = [3690,3000,1600,1500,30,0,450,original ? 60 : 0,80,0,0]
+  fields.forEach((id,index) => { el(id).value = sample[index] })
+  el('scenario').textContent = original
+    ? 'Exemplo fictício com bandeira mantida no residual.'
+    : 'Exemplo fictício. Cenário comercial com TUSD + TE residual em zero, sem acréscimo automático de custo de disponibilidade. Bandeira projetada em zero, sujeita à validação do ciclo.'
+  calculate()
+}
+el('example').onclick = () => loadExample(false)
+el('original').onclick = () => loadExample(true)
+el('print').onclick = () => window.print()
+form.addEventListener('input', () => {
+  if (mode !== 'imported') mode = 'edited'
+  if (mode === 'imported' && !['review','customer','file'].includes(event.target.id)) {
+    el('review').checked = false
+  }
+  if (mode === 'edited') el('scenario').textContent = 'Cenário editado manualmente.'
+  calculate()
+})
+form.addEventListener('submit', event => { event.preventDefault(); calculate() })
+function clearImport() {
+  reviewRequired = false
+  el('review').checked = false
+  el('reviewBox').hidden = true
+  el('importStatus').textContent = ''
+}
+form.addEventListener('reset', event => {
+  if (importing) {
+    event.preventDefault()
+    return
+  }
+  setTimeout(() => {
+    clearImport()
+    mode = undefined
+    el('scenario').textContent = ''
+    calculate()
+  }, 0)
+})
+function readBill(text) {
+  const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  const lines = normalize(text).split(/\r?\n/)
+  const amounts = line => (line.match(/\d+(?:\.\d{3})*,\d{2}(?!\d)/g) || []).map(value => Number(value.replaceAll('.', '').replace(',', '.')))
+  function item(pattern, index = 0) {
+    const line = lines.find(line => pattern.test(line) && amounts(line).length > index)
+    return line === undefined ? undefined : amounts(line)[index]
+  }
+  let bill
+  for (const [index, line] of lines.entries()) {
+    if (!/TOTAL\s+A\s+PAGAR/.test(line)) continue
+    for (const candidate of [line, lines[index + 1] || '']) {
+      const [amount] = amounts(candidate)
+      if (amount > 0) {
+        bill = amount
+        break
+      }
+    }
+    if (bill) break
+  }
+  const tusd = item(/CONSUMO\s*[-– ]*\s*TUSD/, 1)
+  const te = item(/CONSUMO\s*[-– ]*\s*TE\b/, 1)
+  const kwh = item(/CONSUMO\s*[-– ]*\s*TUSD/)
+  const cip = item(/(?:\bCIP\b|\bCOSIP\b|(?:ILUM|LUM)\.?\s*(?:PUB|PUBLIC))/)
+  const gd2 = item(/TUSD\s+GD\s*(?:II|2)(?!I)/)
+  const flag = item(/ACR[EÉ]S\.?\s*BAND|ADICIONAL\s+(?:DE\s+)?BANDEIRA/)
+  return {bill, tusd, te, kwh, cip, gd2, flag}
+}
+
+function loadLibrary(url, ready) {
+  if (ready()) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = url
+    script.onload = () => ready() ? resolve() : reject(new Error('Biblioteca indisponível'))
+    script.onerror = () => { script.remove(); reject(new Error('Falha ao carregar a biblioteca')) }
+    document.head.append(script)
+  })
+}
+
+async function readImage(source, report) {
+  await loadLibrary('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', () => window.Tesseract)
+  const worker = await Tesseract.createWorker('por', 1, {
+    logger: status => {
+      if (status.status === 'recognizing text') report('Reconhecendo texto… ' + Math.round(status.progress * 100) + '%')
+    }
+  })
+  try {
+    return (await worker.recognize(source)).data.text
+  } finally {
+    await worker.terminate()
+  }
+}
+
+async function extractBill(file, report) {
+  if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name)) {
+    return readBill(await readImage(file, report))
+  }
+  const pdfUrl = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/'
+  await loadLibrary(pdfUrl + 'pdf.min.js', () => window.pdfjsLib)
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfUrl + 'pdf.worker.min.js'
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer(), isEvalSupported: false}).promise
+  try {
+    let text = ''
+    const pageCount = Math.min(3, pdf.numPages)
+    for (let index = 1; index <= pageCount; index++) {
+      report('Lendo página ' + index + ' de ' + pageCount + '…')
+      const page = await pdf.getPage(index)
+      const content = await page.getTextContent()
+      const pageText = content.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : ' ')).join('')
+      if (pageText.trim().length > 80) {
+        text += pageText + '\n'
+      } else {
+        const canvas = document.createElement('canvas')
+        const viewport = page.getViewport({scale: Math.min(3, 2000 / page.getViewport({scale: 1}).width)})
+        canvas.width = Math.ceil(viewport.width)
+        canvas.height = Math.ceil(viewport.height)
+        await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise
+        text += await readImage(canvas, report) + '\n'
+      }
+      const data = readBill(text)
+      if (data.bill && data.tusd !== undefined && data.te !== undefined) return data
+    }
+    return readBill(text)
+  } finally {
+    await pdf.destroy()
+  }
+}
+
+let importing = false
+let reviewRequired = false
+let proposalText = ''
+
+async function importBill(file) {
+  if (!file || importing) return
+  const report = message => { el('importStatus').textContent = message }
+  if (!/\.(pdf|png|jpe?g|webp|bmp|gif)$/i.test(file.name) && !/^(image\/|application\/pdf$)/.test(file.type)) {
+    report('Escolha uma fatura em PDF, PNG, JPG ou outra imagem compatível.')
+    return
+  }
+  importing = true
+  reviewRequired = true
+  el('review').checked = false
+  el('reviewBox').hidden = false
+  el('file').disabled = true
+  const discount = el('discount').value || '30'
+  fields.forEach(id => { el(id).value = '' })
+  el('discount').value = discount
+  el('customer').value = ''
+  el('scenario').textContent = 'Fatura importada. Confira a transcrição e complete as cobranças projetadas.';
+  mode = 'imported'
+  calculate()
+  report('Abrindo fatura…')
+  try {
+    const data = await extractBill(file, report)
+    for (const id of ['bill','kwh','tusd','te','cip','gd2']) {
+      if (Number.isFinite(data[id])) el(id).value = data[id]
+    }
+    for (const id of ['energy','flag','demand','other']) el(id).value = 0
+    const missing = [['bill','total'],['tusd','TUSD'],['te','TE'],['cip','iluminação'],['gd2','GD II']]
+      .filter(([id]) => data[id] === undefined).map(([,label]) => label)
+    const matched = missing.length ? ' Confira ou preencha: ' + missing.join(', ') + '.' : ''
+    const currentFlag = data.flag === undefined ? '' : ' Bandeira atual identificada: ' + money.format(data.flag) + '.'
+    report('Leitura concluída.' + matched + currentFlag + ' Revise os valores antes de compartilhar. Ajuste a bandeira projetada e os demais itens residuais conforme o cenário.')
+  } catch {
+    report('A leitura automática falhou. Confira a conexão ou tente uma imagem mais nítida. Você pode preencher os campos manualmente.')
+  } finally {
+    importing = false
+    el('file').disabled = false
+    el('file').value = ''
+    calculate()
+  }
+}
+
+function updateShare(values, result) {
+  const name = el('customer').value.trim()
+  const discount = percent.format(values.discount / 10000)
+  const lines = [
+    name ? 'Olá, ' + name + '!' : 'Olá!',
+    '',
+    'Segue sua simulação de Energia por Assinatura GD I com a Energizar Livre.',
+    '',
+    'Fatura atual: ' + currency(values.bill),
+    'Desconto de ' + discount + ' sobre ' + currency(result.base) + ' de consumo estimado para compensação.',
+    'Assinatura Energizar Livre: ' + currency(result.subscription),
+    'Fatura residual estimada da distribuidora: ' + currency(result.residual),
+    'Novo total estimado: ' + currency(result.total),
+    (result.saving < 0 ? 'Aumento estimado no mês: ' : 'Economia estimada no mês: ') +
+      currency(Math.abs(result.saving)) + ' (' + percent.format(Math.abs(result.saving) / values.bill) + ' da fatura atual).',
+    '',
+    'Estimativa para o ciclo analisado, sujeita ao consumo, aos créditos aplicados e às cobranças da distribuidora.'
+  ]
+  proposalText = lines.join('\n')
+  el('proposal').value = proposalText
+  el('printProposal').textContent = proposalText
+  el('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(proposalText)
+  el('share').hidden = importing || (reviewRequired && !el('review').checked)
+}
+
+el('file').addEventListener('change', event => importBill(event.target.files[0]))
+el('drop').addEventListener('dragover', event => event.preventDefault())
+el('drop').addEventListener('drop', event => {
+  event.preventDefault()
+  importBill(event.dataTransfer.files[0])
+})
+document.addEventListener('paste', event => {
+  const file = Array.from(event.clipboardData?.files || []).find(file =>
+    file.type.startsWith('image/') || file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
+  if (file) {
+    event.preventDefault()
+    importBill(file)
+  }
+})
+el('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(proposalText)
+    el('copyStatus').textContent = 'Mensagem copiada.'
+  } catch {
+    el('proposal').focus()
+    el('proposal').select()
+    el('copyStatus').textContent = 'Pressione Ctrl+C ou use a opção Copiar do dispositivo.'
+  }
+}
+
+loadExample(false)
+</script>
+</body>
+</html>
