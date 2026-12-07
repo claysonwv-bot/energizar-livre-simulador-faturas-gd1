@@ -178,11 +178,33 @@ form.addEventListener('reset', event => {
 })
 function readBill(text) {
   const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
-  const lines = normalize(text).split(/\r?\n/)
-  const amounts = line => (line.match(/\d+(?:\.\d{3})*,\d{2}(?!\d)/g) || []).map(value => Number(value.replaceAll('.', '').replace(',', '.')))
-  function item(pattern, index = 0) {
-    const line = lines.find(line => pattern.test(line) && amounts(line).length > index)
-    return line === undefined ? undefined : amounts(line)[index]
+  const lines = normalize(text).split(/\r?\n/).map(line =>
+    line.replace(/(?<=\d)\s*([,.])\s*(?=\d)/g, '$1'))
+  const numbers = line => (line.match(/\d+(?:\.\d{3})*,\d+/g) || [])
+    .map(raw => ({value:Number(raw.replaceAll('.', '').replace(',', '.')), decimals:raw.split(',')[1].length}))
+  const amounts = line => numbers(line).filter(number => number.decimals === 2).map(number => number.value)
+  function item(pattern) {
+    const line = lines.find(line => pattern.test(line) && amounts(line).length)
+    return line === undefined ? undefined : amounts(line)[0]
+  }
+  function consumption(pattern) {
+    const index = lines.findIndex(line => pattern.test(line))
+    if (index < 0) return {}
+    const inline = numbers(lines[index].split(pattern)[1])
+    const row = inline.length ? inline : numbers(lines[index + 1] || '')
+    const quantity = row[0]?.decimals === 2 ? row[0].value : undefined
+    if (!quantity) return {}
+    const price = row[1]?.decimals >= 5 ? row[1].value : undefined
+    const billed = row[price === undefined ? 1 : 2]
+    if (price > 0 && price < 20) {
+      const expected = Math.round(quantity * price * 100) / 100
+      if (billed?.decimals === 2) {
+        const corrected = Math.round((billed.value + 1000 * Math.round((expected - billed.value) / 1000)) * 100) / 100
+        if (Math.abs(corrected - expected) <= .05) return {quantity, amount:corrected}
+      }
+      return {quantity, amount:billed?.decimals === 2 ? undefined : expected}
+    }
+    return {quantity, amount:billed?.decimals === 2 && billed.value > 0 ? billed.value : undefined}
   }
   let bill
   for (const [index, line] of lines.entries()) {
@@ -196,12 +218,13 @@ function readBill(text) {
     }
     if (bill) break
   }
-  const tusd = item(/CONSUMO\s*[-– ]*\s*TUSD/, 1)
-  const te = item(/CONSUMO\s*[-– ]*\s*TE\b/, 1)
-  const kwh = item(/CONSUMO\s*[-– ]*\s*TUSD/)
+  const distribution = consumption(/C[O0]NSUM[O0]\W*T[UV][S5][D0]\b/)
+  const energy = consumption(/C[O0]NSUM[O0]\W*TE\b/)
+  const {amount:tusd, quantity:kwh = energy.quantity} = distribution
+  const te = energy.amount
   const cip = item(/(?:\bCIP\b|\bCOSIP\b|(?:ILUM|LUM)\.?\s*(?:PUB|PUBLIC))/)
-  const gd2 = item(/TUSD\s+GD\s*(?:II|2)(?!I)/)
-  const flag = item(/ACR[EÉ]S\.?\s*BAND|ADICIONAL\s+(?:DE\s+)?BANDEIRA/)
+  const gd2 = item(/T[UV][S5][D0]\s+G[D0]\s*(?:[I1L|]{2}|2)(?![I1L])/)
+  const flag = item(/ACRES\.?\s*BAND|ADICIONAL\s+(?:DE\s+)?BANDEIRA/)
   return {bill, tusd, te, kwh, cip, gd2, flag}
 }
 
@@ -216,7 +239,7 @@ function loadLibrary(url, ready) {
   })
 }
 
-async function readImage(source, report) {
+async function readImage(source, report, focused = false) {
   await loadLibrary('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', () => window.Tesseract)
   const worker = await Tesseract.createWorker('por', 1, {
     logger: status => {
@@ -224,10 +247,21 @@ async function readImage(source, report) {
     }
   })
   try {
+    if (focused) await worker.setParameters({tessedit_pageseg_mode:'6'})
     return (await worker.recognize(source)).data.text
   } finally {
     await worker.terminate()
   }
+}
+
+function completeBill(data) {
+  return data.bill > 0 && Number.isFinite(data.te) && Number.isFinite(data.tusd) &&
+    data.te + data.tusd <= data.bill && (data.gd2 !== undefined ||
+      Math.abs(data.bill - data.te - data.tusd - (data.cip || 0) - (data.flag || 0)) < .02)
+}
+
+function mergeBill(preferred, fallback) {
+  return {...fallback, ...Object.fromEntries(Object.entries(preferred).filter(([,value]) => value !== undefined))}
 }
 
 async function extractBill(file, report) {
@@ -239,27 +273,33 @@ async function extractBill(file, report) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfUrl + 'pdf.worker.min.js'
   const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer(), isEvalSupported: false}).promise
   try {
-    let text = ''
+    let data = {}
     const pageCount = Math.min(3, pdf.numPages)
     for (let index = 1; index <= pageCount; index++) {
       report('Lendo página ' + index + ' de ' + pageCount + '…')
       const page = await pdf.getPage(index)
       const content = await page.getTextContent()
       const pageText = content.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : ' ')).join('')
-      if (pageText.trim().length > 80) {
-        text += pageText + '\n'
-      } else {
-        const canvas = document.createElement('canvas')
-        const viewport = page.getViewport({scale: Math.min(3, 2000 / page.getViewport({scale: 1}).width)})
-        canvas.width = Math.ceil(viewport.width)
-        canvas.height = Math.ceil(viewport.height)
-        await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise
-        text += await readImage(canvas, report) + '\n'
+      const embedded = readBill(pageText)
+      if (completeBill(embedded)) return embedded
+      const canvas = document.createElement('canvas')
+      const viewport = page.getViewport({scale: Math.min(4, 2400 / page.getViewport({scale: 1}).width)})
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
+      await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise
+      let scanned = readBill(await readImage(canvas, report))
+      if (!completeBill(scanned)) {
+        const crop = document.createElement('canvas')
+        const left = 0, top = Math.floor(canvas.height * .29)
+        crop.width = Math.floor(canvas.width * .68)
+        crop.height = Math.floor(canvas.height * .11)
+        crop.getContext('2d').drawImage(canvas,left,top,crop.width,crop.height,0,0,crop.width,crop.height)
+        scanned = mergeBill(scanned, readBill(await readImage(crop, report, true)))
       }
-      const data = readBill(text)
-      if (data.bill && data.tusd !== undefined && data.te !== undefined) return data
+      data = mergeBill(data, mergeBill(scanned, embedded))
+      if (completeBill(data)) return data
     }
-    return readBill(text)
+    return data
   } finally {
     await pdf.destroy()
   }
