@@ -13,6 +13,7 @@
 <main>
 <form id="form">
 <h2>Valores da fatura</h2>
+<label>Nome do cliente (opcional)<input id="customer" type="text" maxlength="100" autocomplete="off"></label>
 <div class="pair">
 <label>Valor líquido do consumo (R$)<input id="energy" type="number" min=".01" step=".01" required inputmode="decimal" placeholder="0,00"></label>
 <label>Desconto sobre o consumo (%)<input id="discount" type="number" min="0" max="100" step=".01" required inputmode="decimal" value="30"></label>
@@ -98,8 +99,10 @@ function update() {
   )
   el('total').replaceChildren(row('Total pago',res.current,res.total))
   el('saving').textContent = 'Economia estimada no mês: ' + currency(res.saving) + '.'
+  const name = el('customer').value.trim()
+  const greeting = name ? 'Olá, ' + name + '! ' : 'Olá! '
   const lines = [
-    'Olá! Fizemos uma simulação de Energia por Assinatura GD I da Energizar Livre com base na sua fatura. Veja como ficaria o pagamento para o mesmo consumo.',
+    greeting + 'Fizemos uma simulação de Energia por Assinatura GD I da Energizar Livre com base na sua fatura. Veja como ficaria o pagamento para o mesmo consumo.',
     '', '*Sem assinatura, você paga ' + currency(res.current) + ' à distribuidora:*',
     '• Consumo de energia — ' + currency(values.energy),
     '• Iluminação pública (CIP) — ' + currency(values.cip),
