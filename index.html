@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simulador GD I | Energizar Livre</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#edf3f8;color:#142d48;font:16px system-ui,sans-serif}header{background:#102c48;color:white;border-bottom:5px solid #f38434;padding:28px max(20px,calc((100vw - 1050px)/2))}header strong{color:#a7dcff}h1{margin:.3em 0 0;font-size:clamp(28px,5vw,42px)}main{max-width:1090px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:start}section,form{background:white;border:1px solid #d5e3ed;border-radius:14px;padding:20px}h2{margin:0 0 16px;font-size:21px}label{display:block;margin:0 0 12px;font-weight:650;font-size:.9rem}input,textarea{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a8bdd0;border-radius:7px;font:inherit;color:inherit}textarea{min-height:170px}.pair,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics div{background:#eaf4ff;border-radius:8px;padding:12px}.metrics div+div{background:#e4f5ea;color:#155439}.metrics strong{display:block;font-size:1.5rem}.metrics span,small{font-size:.82rem}p{line-height:1.45}.help{color:#435e77;font-size:.875rem}summary{cursor:pointer;font-weight:650;margin-bottom:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button,.actions a{border:1px solid #9ab3c8;background:white;color:#123d62;border-radius:8px;padding:9px 12px;font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}.primary{background:#123d62;color:white;border-color:#123d62}table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.87rem}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #dce6ee}th:first-child{text-align:left}tfoot{font-weight:750}#print-message{display:none}#error{color:#9a321a}[hidden]{display:none!important}@media(max-width:760px){main{grid-template-columns:1fr}}@media print{body{background:white}header{background:white;color:#142d48}header strong{color:inherit}main{display:block}form,.actions,textarea,label,#feedback{display:none!important}section{border:0}#print-message{display:block;white-space:pre-wrap}}
+*{box-sizing:border-box}body{margin:0;background:#edf3f8;color:#142d48;font:16px system-ui,sans-serif}header{background:#102c48;color:white;border-bottom:5px solid #f38434;padding:28px max(20px,calc((100vw - 1050px)/2))}header strong{color:#a7dcff}h1{margin:.3em 0 0;font-size:clamp(28px,5vw,42px)}main{max-width:1090px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:start}section,form{background:white;border:1px solid #d5e3ed;border-radius:14px;padding:20px}h2{margin:0 0 16px;font-size:21px}label{display:block;margin:0 0 12px;font-weight:650;font-size:.9rem}input,textarea{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a8bdd0;border-radius:7px;font:inherit;color:inherit}textarea{min-height:170px}.pair,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics div{background:#eaf4ff;border-radius:8px;padding:12px}.metrics div+div{background:#e4f5ea;color:#155439}.metrics strong{display:block;font-size:1.5rem}.metrics span,small{font-size:.82rem}p{line-height:1.45}.help{color:#435e77;font-size:.875rem}summary{cursor:pointer;font-weight:650;margin-bottom:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button,.actions a{border:1px solid #9ab3c8;background:white;color:#123d62;border-radius:8px;padding:9px 12px;font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}.primary{background:#123d62;color:white;border-color:#123d62}table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.87rem}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #dce6ee}th:first-child{text-align:left}tfoot{font-weight:750}#print-message{display:none}#error{color:#9a321a}[hidden]{display:none!important}@media(max-width:760px){main{grid-template-columns:1fr}}@media print{body{background:white}header{background:white;color:#142d48}header strong{color:inherit}main{display:block}form,.actions,textarea,label,#feedback,.metrics,table,#saving,section>h2{display:none!important}section{border:0}#print-message{display:block;white-space:pre-wrap}}
 </style>
 </head>
 <body>
@@ -99,19 +99,26 @@ function update() {
   el('total').replaceChildren(row('Total pago',res.current,res.total))
   el('saving').textContent = 'Economia estimada no mês: ' + currency(res.saving) + '.'
   const lines = [
-    'Proposta de Energia por Assinatura GD I — Energizar Livre','',
-    'Fatura atual: ' + currency(res.current),
-    'Desconto aplicado sobre o consumo: ' + applied + ' sobre ' + currency(values.energy),
-    'Boleto da Energizar Livre: ' + currency(res.subscription),
-    'Valor estimado na distribuidora: ' + currency(res.residual)
+    'Olá! Fizemos uma simulação de Energia por Assinatura GD I da Energizar Livre com base na sua fatura. Veja como ficaria o pagamento para o mesmo consumo.',
+    '', '*Sem assinatura, você paga ' + currency(res.current) + ' à distribuidora:*',
+    '• Consumo de energia — ' + currency(values.energy),
+    '• Iluminação pública (CIP) — ' + currency(values.cip),
+    '• Outras cobranças — ' + currency(values.extras),
+    '• Bandeira tarifária — ' + currency(values.flag),
+    '', '*Com a assinatura, o total estimado fica em ' + currency(res.total) + ', dividido em dois pagamentos:*',
+    '• ' + currency(res.subscription) + ' à Energizar Livre pelo consumo compensado, já com o desconto da assinatura.',
+    '• ' + currency(res.residual) + ' à distribuidora. A iluminação pública fica em ' + currency(values.cip) +
+      ', as outras cobranças em ' + currency(values.extras) + ' e a bandeira em ' + currency(res.remainingFlag) + ' na simulação.',
+    '', '*Sua economia estimada neste mês é de ' + currency(res.saving) + '.*'
   ]
-  if (values.flag) lines.push('Bandeira tarifária: de ' + currency(values.flag) + ' para ' + currency(res.remainingFlag) + '.')
-  lines.push('Total estimado com assinatura: ' + currency(res.total),
-    'Economia estimada: ' + currency(res.saving) + ' (' + final + ' sobre a fatura inteira).',
-    '', 'Estimativa para os valores informados. A cobrança da bandeira depende do faturamento da distribuidora.')
+  if (res.remainingFlag < values.flag) {
+    lines.push('Desse valor, ' + currency(values.energy - res.subscription) + ' vêm do desconto sobre o consumo e ' +
+      currency(values.flag - res.remainingFlag) + ' da redução da bandeira.')
+  }
+  lines.push('', 'Você continua recebendo energia pela rede da distribuidora, sem precisar instalar placas ou fazer obras. Os valores podem variar a cada mês conforme o consumo, os créditos aplicados e as cobranças da distribuidora.')
   const message = lines.join('\n')
   el('message').value = message
-  el('print-message').textContent = message
+  el('print-message').textContent = message.replaceAll('*', '')
   el('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(message)
 }
 
