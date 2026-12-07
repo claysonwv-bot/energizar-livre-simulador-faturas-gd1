@@ -6,7 +6,7 @@
 <title>Simulador GD I | Energizar Livre</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf3f8;color:#142d48;font:16px system-ui,sans-serif}header{background:#102c48;color:white;border-bottom:5px solid #f38434;padding:28px max(20px,calc((100vw - 1050px)/2))}header strong{color:#a7dcff}h1{margin:.3em 0 0;font-size:clamp(28px,5vw,42px)}main{max-width:1090px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:start}section,form{background:white;border:1px solid #d5e3ed;border-radius:14px;padding:20px}h2{margin:0 0 16px;font-size:21px}label{display:block;margin:0 0 12px;font-weight:650;font-size:.9rem}input,textarea{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a8bdd0;border-radius:7px;font:inherit;color:inherit}textarea{min-height:170px}.pair,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics div{background:#eaf4ff;border-radius:8px;padding:12px}.metrics div+div{background:#e4f5ea;color:#155439}.metrics strong{display:block;font-size:1.5rem}.metrics span,small{font-size:.82rem}p{line-height:1.45}.help{color:#435e77;font-size:.875rem}summary{cursor:pointer;font-weight:650;margin-bottom:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button,.actions a{border:1px solid #9ab3c8;background:white;color:#123d62;border-radius:8px;padding:9px 12px;font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}.primary{background:#123d62;color:white;border-color:#123d62}table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.87rem}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #dce6ee}th:first-child{text-align:left}tfoot{font-weight:750}#print-message{display:none}#error{color:#9a321a}[hidden]{display:none!important}@media(max-width:760px){main{grid-template-columns:1fr}}@media print{body{background:white}header{background:white;color:#142d48}header strong{color:inherit}main{display:block}form,.actions,textarea,label,#feedback,.metrics,table,#saving,section>h2{display:none!important}section{border:0}#print-message{display:block;white-space:pre-wrap}}
-</style>
+dialog{max-width:min(420px,90vw);width:100%;border:1px solid #d5e3ed;border-radius:14px;padding:20px;color:inherit}dialog::backdrop{background:#102c4866}.sum-button{margin:-4px 0 12px}@media print{dialog{display:none!important}}</style>
 </head>
 <body>
 <header><strong>Energizar Livre</strong><h1>Simulador de Energia por Assinatura GD I</h1></header>
@@ -15,7 +15,7 @@
 <h2>Valores da fatura</h2>
 <label>Nome do cliente (opcional)<input id="customer" type="text" maxlength="100" autocomplete="off"></label>
 <div class="pair">
-<label>Valor líquido do consumo (R$)<input id="energy" type="number" min=".01" step=".01" required inputmode="decimal" placeholder="0,00"></label>
+<div><label>Valor líquido do consumo (R$)<input id="energy" type="number" min=".01" step=".01" required inputmode="decimal" placeholder="0,00"></label><button class="sum-button" type="button" data-sum="energy">Somar valores</button></div>
 <label>Desconto sobre o consumo (%)<input id="discount" type="number" min="0" max="100" step=".01" required inputmode="decimal" value="30"></label>
 </div>
 <p class="help">Informe o valor do consumo separado da CIP, da bandeira e das cobranças extras.</p>
@@ -23,7 +23,7 @@
 <summary>Outras cobranças (se houver)</summary>
 <div class="pair">
 <label>Iluminação pública — CIP (R$)<input id="cip" type="number" min="0" step=".01" inputmode="decimal" placeholder="0,00"></label>
-<label>Outras cobranças (R$)<input id="extras" type="number" min="0" step=".01" inputmode="decimal" placeholder="0,00"></label>
+<div><label>Outras cobranças (R$)<input id="extras" type="number" min="0" step=".01" inputmode="decimal" placeholder="0,00"></label><button class="sum-button" type="button" data-sum="extras">Somar valores</button></div>
 <label>Bandeira na fatura atual (R$)<input id="flag" type="number" min="0" step=".01" inputmode="decimal" placeholder="0,00"></label>
 <label>Quanto da bandeira deixa de ser cobrado (%)<input id="flagReduction" type="number" min="0" max="100" step=".01" inputmode="decimal" value="0" disabled></label>
 </div>
@@ -47,6 +47,13 @@
 </div>
 </section>
 </main>
+<dialog id="calculator" aria-labelledby="calculator-title">
+<h2 id="calculator-title">Somar valores</h2>
+<label>Valores em reais, um por linha ou separados por +
+<textarea id="sum-values" rows="4" placeholder="1.250,50 + 400,00"></textarea></label>
+<p id="sum-preview" role="status"></p>
+<div class="actions"><button id="apply-sum" class="primary" type="button" disabled>Usar total</button><button id="close-sum" type="button">Cancelar</button></div>
+</dialog>
 <script>
 const el = id => document.getElementById(id)
 const form = el('form')
@@ -143,6 +150,54 @@ el('copy').onclick = async () => {
   }
 }
 el('print').onclick = () => window.print()
+
+const calculator = el('calculator')
+const sumValues = el('sum-values')
+const applySum = el('apply-sum')
+let sumField
+let sumTotal
+
+function sumCents(text) {
+  const parts = text.trim().split(/[+\n]+/).map(part => part.trim()).filter(Boolean)
+  if (!parts.length) return undefined
+  let total = 0
+  for (const part of parts) {
+    if (!/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(part) &&
+        !/^\d+\.\d{1,2}$/.test(part)) return undefined
+    const normalized = part.includes(',') ? part.replaceAll('.', '').replace(',', '.') :
+      /\.\d{3}$/.test(part) ? part.replaceAll('.', '') : part
+    total += Math.round(Number(normalized) * 100)
+    if (!Number.isSafeInteger(total)) return undefined
+  }
+  return total
+}
+
+function updateSum() {
+  sumTotal = sumCents(sumValues.value)
+  applySum.disabled = sumTotal === undefined
+  el('sum-preview').textContent = sumTotal === undefined ?
+    'Digite os valores, por exemplo 1.250,50 + 400,00.' : 'Total: ' + currency(sumTotal)
+}
+
+document.querySelectorAll('[data-sum]').forEach(button => {
+  button.onclick = () => {
+    sumField = el(button.dataset.sum)
+    el('calculator-title').textContent = sumField.id === 'energy' ? 'Somar valores do consumo líquido' : 'Somar outras cobranças'
+    sumValues.value = sumField.value.replace('.', ',')
+    updateSum()
+    calculator.showModal()
+    sumValues.focus()
+    sumValues.setSelectionRange(sumValues.value.length, sumValues.value.length)
+  }
+})
+sumValues.addEventListener('input', updateSum)
+el('close-sum').onclick = () => calculator.close()
+applySum.onclick = () => {
+  if (sumTotal === undefined) return
+  sumField.value = (sumTotal / 100).toFixed(2)
+  calculator.close()
+  update()
+}
 </script>
 </body>
 </html>
